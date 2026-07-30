@@ -1,4 +1,4 @@
-import {put, select, takeEvery} from 'redux-saga/effects';
+import {all, call, put, select, takeEvery} from 'redux-saga/effects';
 
 import {actions, actionTypes, selectors} from '@neos-project/neos-ui-redux-store';
 
@@ -18,6 +18,12 @@ import style from './style.module.css';
 import {SelectionModeTypes} from '@neos-project/neos-ts-interfaces';
 import backend from '@neos-project/neos-ui-backend-connector';
 import {getConfiguration} from '@neos-project/neos-ui-configuration';
+
+const loadNodeData = (q, nodeContextPaths) =>
+    nodeContextPaths.length > 0 ? q(nodeContextPaths).get() : [];
+
+const loadNodePolicies = (endpoints, nodeContextPaths) =>
+    nodeContextPaths.length > 0 ? endpoints.getAdditionalNodeMetadata(nodeContextPaths) : {};
 
 export default ({globalRegistry, store}) => function * initializeGuestFrame() {
     const nodeTypesRegistry = globalRegistry.get('@neos-project/neos-ui-contentrepository');
@@ -41,33 +47,47 @@ export default ({globalRegistry, store}) => function * initializeGuestFrame() {
     }
 
     // Load all nodedata for nodes in the guest frame and filter duplicates
-    const {q} = yield backend.get();
+    const {q, endpoints} = yield backend.get();
     const nodeContextPathsInGuestFrame = findAllNodesInGuestFrame().map(node => node.getAttribute('data-__neos-node-contextpath'));
 
     // Filter nodes that are already present in the redux store and duplicates
     const nodesByContextPath = store.getState().cr.nodes.byContextPath;
-    const notFullyLoadedNodeContextPaths = [...new Set(nodeContextPathsInGuestFrame)].filter((contextPath) => {
+    const uniqueNodeContextPathsInGuestFrame = [...new Set(nodeContextPathsInGuestFrame)];
+    const notFullyLoadedNodeContextPaths = uniqueNodeContextPathsInGuestFrame.filter((contextPath) => {
         const node = nodesByContextPath[contextPath];
         const nodeIsLoaded = node !== undefined && node.isFullyLoaded;
         return !nodeIsLoaded;
     });
 
-    // Load remaining list of not fully loaded nodes from the backend if there are any
-    const fullyLoadedNodesFromContent = notFullyLoadedNodeContextPaths.length > 0 ? (yield q(notFullyLoadedNodeContextPaths).get()).reduce((nodes, node) => {
-        nodes[node.contextPath] = node;
-        return nodes;
-    }, {}) : {};
-
-    const nodes = Object.assign(
-        {},
-        fullyLoadedNodesFromContent,
-        {
-            [documentInformation.metaData.documentNode]: documentInformation.metaData.documentNodeSerialization
-        }
+    // FIXME: Policies are loaded eagerly because inline editors are created right after the merge -
+    // a second place besides the CR/Policies saga firing `endpoints.getAdditionalNodeMetadata`.
+    const nodeContextPathsWithoutPolicy = uniqueNodeContextPathsInGuestFrame.filter(
+        contextPath => !nodesByContextPath[contextPath]?.policy
     );
 
+    const [nodesFromContent, additionalNodeMetadata] = yield all([
+        call(loadNodeData, q, notFullyLoadedNodeContextPaths),
+        call(loadNodePolicies, endpoints, nodeContextPathsWithoutPolicy)
+    ]);
+
+    const fullyLoadedNodesFromContent = nodesFromContent.reduce((nodes, node) => {
+        nodes[node.contextPath] = node;
+        return nodes;
+    }, {});
+
+    const nodesWithMetadata = Object.fromEntries(Object.entries({
+        ...fullyLoadedNodesFromContent,
+        [documentInformation.metaData.documentNode]: documentInformation.metaData.documentNodeSerialization
+    }).map(([contextPath, node]) => [
+        contextPath,
+        {
+            ...node,
+            ...(additionalNodeMetadata[contextPath] ?? {})
+        }
+    ]));
+
     // Merge new nodes into the store
-    yield put(actions.CR.Nodes.merge(nodes));
+    yield put(actions.CR.Nodes.merge(nodesWithMetadata));
 
     const state = store.getState();
 

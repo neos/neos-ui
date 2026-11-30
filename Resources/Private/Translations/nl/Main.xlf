@@ -863,7 +863,51 @@ Om te wisselen naar een andere worksapce , zul je eerst je wijzingen moeten publ
       </trans-unit>
       <trans-unit id="internalWorkspaceGroupLabel" xml:space="preserve">
         <source>Internal</source>
-        <target state="needs-translation" state-qualifier="leveraged-mt">Intern</target>
+        <target state="translated">Intern</target>
+      </trans-unit>
+      <trans-unit id="editPreviewDropDown.editMode" xml:space="preserve">
+        <source>Edit Mode:</source>
+        <target state="translated">Wijzigmodus:</target>
+      </trans-unit>
+      <trans-unit id="editPreviewDropDown.previewMode" xml:space="preserve">
+        <source>Preview Mode:</source>
+        <target state="translated">Voorvertoningsmodus:</target>
+      </trans-unit>
+      <trans-unit id="contentCanvas.previewModeBadge" xml:space="preserve">
+        <source>View-only Mode</source>
+        <target state="translated">Alleen-bekijken-modus</target>
+      </trans-unit>
+      <trans-unit id="publicWorkspaceGroupLabel" xml:space="preserve">
+        <source>Public</source>
+        <target state="translated">Publiek</target>
+      </trans-unit>
+      <trans-unit id="readOnlyWorkspaceGroupLabel" xml:space="preserve">
+        <source>Read-only</source>
+        <target state="translated">Alleen-lezen</target>
+      </trans-unit>
+      <trans-unit id="propertyScope.node" xml:space="preserve">
+        <source>Changes to this property will affect only the current variant.</source>
+        <target state="translated">Wijzigingen aan deze eigenschap hebben alleen gevolgen voor de huidige variant.</target>
+      </trans-unit>
+      <trans-unit id="propertyScope.nodeAggregate" xml:space="preserve">
+        <source>Changes to this property will affect all variants.</source>
+        <target state="translated">Wijzigingen aan deze eigenschap hebben effect op alle varianten.</target>
+      </trans-unit>
+      <trans-unit id="propertyScope.specializations" xml:space="preserve">
+        <source>Changes to this property will affect all specialization variants.</source>
+        <target state="translated">Wijzigingen aan deze eigenschap hebben effect op alle gespecialiseerde varianten.</target>
+      </trans-unit>
+      <trans-unit id="nodeInfoView.nodeAddress" xml:space="preserve">
+        <source>Node address</source>
+        <target state="translated">Node-adres</target>
+      </trans-unit>
+      <trans-unit id="nodeInfoView.assignedTags" xml:space="preserve">
+        <source>Assigned tags</source>
+        <target state="translated">Toegewezen tags</target>
+      </trans-unit>
+      <trans-unit id="nodeInfoView.inheritedTags" xml:space="preserve">
+        <source>Inherited tags</source>
+        <target state="translated">Overgenomen tags</target>
       </trans-unit>
     </body>
   </file>

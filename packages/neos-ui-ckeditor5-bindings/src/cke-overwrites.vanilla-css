@@ -40,6 +40,15 @@
     display: flex;
 }
 
+/*
+ * The balloon toolbar (bold, italic, …) and the anchored toolbar can overlap.
+ * Raise whichever one is hovered above the other, like the node toolbar does.
+ */
+.ck.ck-toolbar.neos-ck-anchored-toolbar:hover,
+.ck.ck-balloon-panel.ck-balloon-panel_visible:hover {
+    z-index: calc(infinity);
+}
+
 @supports not (anchor-name: --inline-ui-node-toolbar-anchor) {
     .ck.ck-toolbar.neos-ck-anchored-toolbar {
         position: absolute;
@@ -218,6 +227,10 @@ a.ck.ck-button:not(.ck-disabled):active,
 .ck.ck-button:not(.ck-disabled):hover,
 a.ck.ck-button:not(.ck-disabled):hover {
     color: var(--ck-color-base-text-focus);
+}
+
+.ck.ck-editor__editable_inline {
+    overflow: initial;
 }
 
 .ck.ck-editor__editable_inline.ck-focused {

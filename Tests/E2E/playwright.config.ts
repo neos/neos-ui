@@ -21,7 +21,8 @@ const sharedBrowserConfiguration = {
 export default defineConfig({
     testDir,
     fullyParallel: false,
-    workers: process.env.CI ? 1 : '50%',
+    // The scenarios edit the same content in the system under test, so they must not run in parallel.
+    workers: 1,
     retries: process.env.CI ? 1 : 0,
     timeout: 60_000,
     expect: {

@@ -11,6 +11,9 @@ Neos:
         dbname: '%env:DB_NEOS_DATABASE%'
     cache:
       applicationIdentifier: 'app'
+    core:
+      # The SUT image ships no php.ini, so Flow must not try to resolve one for CLI sub-requests.
+      subRequestPhpIniPathAndFilename: false
   Neos:
     Ui:
       frontendDevelopmentMode: true

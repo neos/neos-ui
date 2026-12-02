@@ -41,6 +41,7 @@ describe('node policy', () => {
         expect(isPropertyInlineEditable({nodeType, propertyName: 'title', nodePolicy})).toBe(false);
     });
 
+    // The policy loads asynchronously; a missing one must not lock down the content.
     test('property is editable while the policy has not been loaded yet', () => {
         expect(isPropertyInlineEditable({nodeType, propertyName: 'title', nodePolicy: undefined})).toBe(true);
     });

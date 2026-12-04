@@ -16,14 +16,21 @@ const guestFramesWithDeferredInitialization = new WeakMap();
 
 const pendingPropertySelector = '[data-__neos-property][data-__neos-editable-node-contextpath][data-neos-inline-editor-initialization-is-pending]';
 
+// Besides the node type configuration this respects the node policy.
+export const isPropertyInlineEditable = ({nodeType, propertyName, nodePolicy}) => (
+    nodeType?.properties?.[propertyName]?.ui?.inlineEditable !== false &&
+    nodePolicy?.canEdit !== false &&
+    !nodePolicy?.disallowedProperties?.includes(propertyName)
+);
+
 const isInlineEditable = (nodeTypesRegistry, propertyName, contextPath, nodes) => {
     const nodeTypeName = nodes?.[contextPath]?.nodeType;
-    const nodeType = nodeTypesRegistry.get(nodeTypeName);
 
-    return (
-        nodeType?.properties?.[propertyName]?.ui?.inlineEditable !== false &&
-        !nodes?.[contextPath]?.policy?.disallowedProperties?.includes(propertyName)
-    );
+    return isPropertyInlineEditable({
+        nodeType: nodeTypesRegistry.get(nodeTypeName),
+        propertyName,
+        nodePolicy: nodes?.[contextPath]?.policy
+    });
 };
 
 const initializeInlineEditor = (dependencies, propertyDomNode) => {

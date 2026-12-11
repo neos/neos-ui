@@ -24,19 +24,18 @@ cd $DIR/../../
 # go to $BRANCH
 git reset --hard origin/$BRANCH
 
-# install yarn if not already
-path_to_yarn=$(which yarn)
-if [ -z "$path_to_yarn" ] ; then
-    echo "installing yarn:"
-    npm install -g yarn
-fi
-
 # Load bashrc to have nvm available
 source ~/.bashrc
 
 # switch node version
 nvm install
 nvm use
+
+# install yarn if not already present
+if ! command -v yarn >/dev/null 2>&1 ; then
+    echo "installing yarn:"
+    npm install -g yarn
+fi
 
 # install dependencies and login to npm
 make install

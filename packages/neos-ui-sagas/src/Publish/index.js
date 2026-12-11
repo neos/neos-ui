@@ -5,6 +5,8 @@ import {actionTypes, actions, selectors} from '@neos-project/neos-ui-redux-store
 import backend from '@neos-project/neos-ui-backend-connector';
 import {getGuestFrameDocument} from '@neos-project/neos-ui-guest-frame/src/dom';
 
+import {reloadPageTree} from '../CR/NodeOperations/reloadState';
+
 const {publishableNodesInDocumentSelector} = selectors.CR.Workspaces;
 
 export function * watchPublish() {
@@ -55,7 +57,7 @@ export function * watchChangeBaseWorkspace() {
     });
 }
 
-export function * discardIfConfirmed() {
+export function * discardIfConfirmed({configuration}) {
     const {discard} = backend.get().endpoints;
     yield takeLatest(actionTypes.CR.Workspaces.COMMENCE_DISCARD, function * waitForConfirmation() {
         const state = yield select();
@@ -83,13 +85,19 @@ export function * discardIfConfirmed() {
                 // Check if the currently focused document node has been removed
                 const contentCanvasNodeIsStillThere = Boolean(yield select(selectors.CR.Nodes.byContextPathSelector(currentContentCanvasContextPath)));
 
-                // If not, reload the document
-                if (contentCanvasNodeIsStillThere) {
-                    getGuestFrameDocument().location.reload();
+                try {
+                    // Reload the page tree and wait until the node state has been replaced
+                    yield call(reloadPageTree, {configuration});
+                } finally {
+                    // If the document is still there, reload it. This has to happen after the
+                    // node state has been replaced: the guest frame merges the content nodes of
+                    // the rendered document into the store - including the ones below the
+                    // loading depth of the content tree - and those would be overwritten by
+                    // the (document nodes only) page tree state otherwise.
+                    if (contentCanvasNodeIsStillThere) {
+                        getGuestFrameDocument().location.reload();
+                    }
                 }
-
-                // Reload the page tree
-                yield put(actions.CR.Nodes.reloadState());
             } catch (error) {
                 console.error('Failed to discard', error);
             }

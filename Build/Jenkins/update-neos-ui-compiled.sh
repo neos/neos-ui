@@ -13,12 +13,6 @@ if [ -z "$GIT_BRANCH" ]; then echo "\$GIT_BRANCH not set"; exit 1; fi
 DIR="$( cd "$( dirname "${BASH_SOURCE[0]}" )" && pwd )"
 cd $DIR/../../
 
-path_to_yarn=$(which yarn) || true
-if [ -z "$path_to_yarn" ] ; then
-    echo "installing yarn:"
-    npm install -g yarn
-fi
-
 GIT_SHA1=`git rev-parse HEAD`
 GIT_TAG=`git describe --exact-match HEAD 2>/dev/null || true`
 
@@ -34,6 +28,13 @@ export NVM_DIR="$HOME/.nvm"
 export NODE_OPTIONS="--max-old-space-size=4096"
 
 nvm install && nvm use
+
+# install yarn if not already present
+if ! command -v yarn >/dev/null 2>&1 ; then
+    echo "installing yarn:"
+    npm install -g yarn
+fi
+
 make clean && make setup
 NEOS_UI_VERSION="${GIT_TAG:-${GIT_BRANCH#*/}-dev}" make build-production
 

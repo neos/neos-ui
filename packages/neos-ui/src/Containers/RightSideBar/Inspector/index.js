@@ -18,6 +18,21 @@ import SelectedElement from './SelectedElement/index';
 import TabPanel from './TabPanel/index';
 import style from './style.module.css';
 
+//
+// Returns the view configuration for the given node. The focused node may be missing from
+// the store - for example while the node state is replaced after a discard - in which case
+// there is no view configuration at all.
+//
+export const getViewConfigurationFor = (nodeTypesRegistry, focusedNode) => {
+    const nodeType = $get('nodeType', focusedNode);
+
+    if (!nodeType) {
+        return null;
+    }
+
+    return nodeTypesRegistry.getInspectorViewConfigurationFor(nodeType);
+};
+
 @neos(globalRegistry => ({
     nodeTypesRegistry: globalRegistry.get('@neos-project/neos-ui-contentrepository'),
     validatorRegistry: globalRegistry.get('validators'),
@@ -91,7 +106,7 @@ export default class Inspector extends PureComponent {
         super(props);
 
         if (props.focusedNode) {
-            const originalViewConfiguration = props.nodeTypesRegistry.getInspectorViewConfigurationFor($get('nodeType', props.focusedNode));
+            const originalViewConfiguration = getViewConfigurationFor(props.nodeTypesRegistry, props.focusedNode);
             const nodeForContext = this.generateNodeForContext(
                 props.focusedNode,
                 props.transientValues
@@ -108,9 +123,10 @@ export default class Inspector extends PureComponent {
 
     UNSAFE_componentWillReceiveProps(newProps) {
         if (newProps.focusedNode !== this.props.focusedNode) {
+            const viewConfiguration = getViewConfigurationFor(newProps.nodeTypesRegistry, newProps.focusedNode);
             this.setState({
-                viewConfiguration: newProps.nodeTypesRegistry.getInspectorViewConfigurationFor($get('nodeType', newProps.focusedNode)),
-                originalViewConfiguration: newProps.nodeTypesRegistry.getInspectorViewConfigurationFor($get('nodeType', newProps.focusedNode))
+                viewConfiguration,
+                originalViewConfiguration: viewConfiguration
             });
         }
         if (!newProps.shouldShowSecondaryInspector) {

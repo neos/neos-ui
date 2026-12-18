@@ -42,7 +42,11 @@ export function * inspectorSaga({globalRegistry}) {
                 yield put(actions.UI.Inspector.closeSecondaryInspector());
 
                 const focusedNode = yield select(getFocusedNode);
-                if (!$get('isFullyLoaded', focusedNode)) {
+                //
+                // The focused node may be missing from the store - for example while the node
+                // state is replaced after a discard. There is nothing to load in that case.
+                //
+                if (focusedNode && !$get('isFullyLoaded', focusedNode)) {
                     const {q} = backend.get();
                     const [fullyLoadedFocusedNode] = yield q(focusedNode).get();
 

@@ -600,6 +600,10 @@
         <source>Add content</source>
         <target state="translated">Inhalt hinzufügen</target>
       </trans-unit>
+      <trans-unit id="contentElementNotFound" xml:space="preserve">
+        <source>The requested content element could not be found.</source>
+        <target state="translated">Das angeforderte Inhaltselement konnte nicht gefunden werden.</target>
+      </trans-unit>
       <trans-unit id="Neos.Neos.Ui:Main:ckeditor__toolbar__more" xml:space="preserve">
         <source>More</source>
         <target state="needs-translation" state-qualifier="leveraged-mt">Mehr</target>

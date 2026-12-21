@@ -10,6 +10,17 @@ export interface Formatting {
     [propName: string]: boolean;
 }
 
+// The content element that should be focused after the content canvas has been loaded
+export interface FocusTarget {
+    contextPath: string;
+    identifier: string;
+}
+
+// The content element could not be resolved
+export interface FocusTargetError {
+    error: string;
+}
+
 export interface State extends Readonly<{
     src: string | null;
     previewUrl: string | null;
@@ -19,6 +30,7 @@ export interface State extends Readonly<{
     focusedProperty: string | null;
     backgroundColor: string;
     shouldScrollIntoView: boolean;
+    focusTarget: FocusTarget | FocusTargetError | null;
 }> {}
 
 export const defaultState: State = {
@@ -29,7 +41,8 @@ export const defaultState: State = {
     isLoading: true,
     focusedProperty: null,
     backgroundColor: '#ffffff',
-    shouldScrollIntoView: false
+    shouldScrollIntoView: false,
+    focusTarget: null
 };
 
 //
@@ -47,6 +60,7 @@ export enum actionTypes {
     REQUEST_SCROLL_INTO_VIEW = '@neos/neos-ui/UI/ContentCanvas/REQUEST_SCROLL_INTO_VIEW',
     REQUEST_REGAIN_CONTROL = '@neos/neos-ui/UI/ContentCanvas/REQUEST_REGAIN_CONTROL',
     REQUEST_LOGIN = '@neos/neos-ui/UI/ContentCanvas/REQUEST_LOGIN',
+    SET_FOCUS_TARGET = '@neos/neos-ui/UI/ContentCanvas/SET_FOCUS_TARGET'
 }
 
 const setPreviewUrl = (previewUrl: string) => createAction(actionTypes.SET_PREVIEW_URL, previewUrl);
@@ -61,6 +75,8 @@ const requestScrollIntoView = (activate: boolean) => createAction(actionTypes.RE
 // If we have lost controll over the iframe, we need to take action
 const requestRegainControl = (src: string, errorMessage: string) => createAction(actionTypes.REQUEST_REGAIN_CONTROL, {src, errorMessage});
 const requestLogin = () => createAction(actionTypes.REQUEST_LOGIN);
+// Set the content element that should be focused within the content canvas
+const setFocusTarget = (focusTarget: FocusTarget | null) => createAction(actionTypes.SET_FOCUS_TARGET, focusTarget);
 
 //
 // Export the actions
@@ -75,7 +91,8 @@ export const actions = {
     reload,
     requestScrollIntoView,
     requestRegainControl,
-    requestLogin
+    requestLogin,
+    setFocusTarget
 };
 
 export type Action = ActionType<typeof actions>;
@@ -88,6 +105,7 @@ export const reducer = (state: State = defaultState, action: InitAction | Action
         case system.INIT: {
             draft.backgroundColor = action?.payload?.ui?.contentCanvas?.backgroundColor;
             draft.src = action?.payload?.ui?.contentCanvas?.src || null;
+            draft.focusTarget = action?.payload?.ui?.contentCanvas?.focusTarget || null;
             break;
         }
         case actionTypes.SET_PREVIEW_URL: {
@@ -120,6 +138,10 @@ export const reducer = (state: State = defaultState, action: InitAction | Action
         }
         case actionTypes.REQUEST_REGAIN_CONTROL: {
             draft.src = '';
+            break;
+        }
+        case actionTypes.SET_FOCUS_TARGET: {
+            draft.focusTarget = action.payload;
             break;
         }
     }

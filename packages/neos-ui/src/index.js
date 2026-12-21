@@ -9,7 +9,7 @@ import {createConsumerApi} from '@neos-project/neos-ui-extensibility';
 import fetchWithErrorHandling from '@neos-project/neos-ui-backend-connector/src/FetchWithErrorHandling';
 import backend, {initializeJsAPI} from '@neos-project/neos-ui-backend-connector';
 import {handleActions} from '@neos-project/utils-redux';
-import {initializeI18n} from '@neos-project/neos-ui-i18n';
+import {initializeI18n, translate} from '@neos-project/neos-ui-i18n';
 import {initializeNodeTypesRegistry} from '@neos-project/neos-ui-contentrepository';
 import {showFlashMessage} from '@neos-project/neos-ui-error';
 import {getVersion} from '@neos-project/utils-helpers';
@@ -90,6 +90,8 @@ async function main() {
 
     store.dispatch(actions.System.ready());
 
+    showFocusTargetError();
+
     renderApplication();
     reloadNodes();
 }
@@ -116,6 +118,27 @@ function initializeReduxState() {
     const mergedState = merge({}, serverState, persistedState);
 
     store.dispatch(actions.System.init(mergedState));
+}
+
+//
+// Inform the user if the content element that was requested via the "node" parameter
+// could not be resolved on the server.
+//
+function showFocusTargetError() {
+    const focusTarget = store.getState()?.ui?.contentCanvas?.focusTarget;
+
+    if (!focusTarget?.error) {
+        return;
+    }
+
+    showFlashMessage({
+        id: 'contentElementNotFound',
+        severity: 'warning',
+        message: translate(
+            'Neos.Neos.Ui:Main:contentElementNotFound',
+            'The requested content element could not be found.'
+        )
+    });
 }
 
 function initializeFetchWithErrorHandling() {

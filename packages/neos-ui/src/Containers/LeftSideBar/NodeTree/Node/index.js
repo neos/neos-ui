@@ -288,7 +288,7 @@ export default class Node extends PureComponent {
 
         const labelIdentifier = (isContentTreeNode ? 'content-' : '') + 'treeitem-' + hashSum(node.contextPath) + '-label';
 
-        const directLink = (isContentTreeNode ? undefined : this.createDirectNodeLink());
+        const directLink = this.createDirectNodeLink();
 
         const labelTitle = decodeLabel(node?.label).trim() + ' (' + this.getNodeTypeLabel() + ')';
 

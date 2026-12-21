@@ -69,6 +69,31 @@ export default ({globalRegistry, store}) => function * initializeGuestFrame() {
     // Merge new nodes into the store
     yield put(actions.CR.Nodes.merge(nodes));
 
+    // Focus the content element that was requested via the "node" parameter
+    const focusTarget = yield select(selectors.UI.ContentCanvas.focusTarget);
+    if (focusTarget?.contextPath) {
+        yield put(actions.UI.ContentCanvas.setFocusTarget(null));
+
+        const focusedNode = yield select(selectors.CR.Nodes.makeGetNodeByContextPathSelector(focusTarget.contextPath));
+        if (!focusedNode?.isFullyLoaded) {
+            // The element is not rendered on the page, so its properties have to be loaded explicitly
+            try {
+                const [loadedNode] = yield q([focusTarget.contextPath]).get();
+                if (loadedNode) {
+                    yield put(actions.CR.Nodes.merge({[focusTarget.contextPath]: loadedNode}));
+                }
+            } catch (error) {
+                console.error(`Could not load the content element "${focusTarget.contextPath}": ${error}`);
+            }
+        }
+
+        yield put(actions.CR.Nodes.focus(focusTarget.contextPath, null));
+
+        if (findNodeInGuestFrame(focusTarget.contextPath)) {
+            yield put(actions.UI.ContentCanvas.requestScrollIntoView(true));
+        }
+    }
+
     const state = store.getState();
 
     // Set the current document node to the one that is rendered in the guest frame which might be different from the one that is currently selected in the page tree

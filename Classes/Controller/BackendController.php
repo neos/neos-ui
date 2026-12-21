@@ -14,9 +14,16 @@ namespace Neos\Neos\Ui\Controller;
  * source code.
  */
 
+use Neos\ContentRepository\Core\ContentRepository;
 use Neos\ContentRepository\Core\DimensionSpace\DimensionSpacePointSet;
 use Neos\ContentRepository\Core\Feature\WorkspaceRebase\Exception\WorkspaceRebaseFailed;
+use Neos\ContentRepository\Core\Projection\ContentGraph\ContentGraphInterface;
+use Neos\ContentRepository\Core\Projection\ContentGraph\ContentSubgraphInterface;
+use Neos\ContentRepository\Core\Projection\ContentGraph\Filter\FindClosestNodeFilter;
+use Neos\ContentRepository\Core\Projection\ContentGraph\Node;
+use Neos\ContentRepository\Core\Projection\ContentGraph\NodeAggregate;
 use Neos\ContentRepository\Core\SharedModel\Node\NodeAddress;
+use Neos\ContentRepository\Core\SharedModel\Workspace\WorkspaceName;
 use Neos\ContentRepository\Core\SharedModel\Workspace\WorkspaceStatus;
 use Neos\ContentRepositoryRegistry\ContentRepositoryRegistry;
 use Neos\Flow\Annotations as Flow;
@@ -32,6 +39,8 @@ use Neos\Neos\FrontendRouting\NodeUriBuilderFactory;
 use Neos\Neos\FrontendRouting\SiteDetection\SiteDetectionResult;
 use Neos\Neos\Service\UserService;
 use Neos\Neos\Ui\Domain\InitialData\ConfigurationProviderInterface;
+use Neos\Neos\Ui\Domain\InitialData\FocusTarget;
+use Neos\Neos\Ui\Domain\InitialData\FocusTargetNotFound;
 use Neos\Neos\Ui\Domain\InitialData\FrontendConfigurationProviderInterface;
 use Neos\Neos\Ui\Domain\InitialData\InitialStateProviderInterface;
 use Neos\Neos\Ui\Domain\InitialData\MenuProviderInterface;
@@ -144,7 +153,9 @@ class BackendController extends ActionController
     /**
      * Displays the backend interface
      *
-     * @param string|null $node The node that will be displayed on the first tab
+     * @param string|null $node The node that will be displayed. This can be any node; for content
+     *                           elements the document they belong to is displayed and the element
+     *                           itself is focused.
      * @return void
      */
     public function indexAction(?string $node = null)
@@ -188,63 +199,42 @@ class BackendController extends ActionController
 
         $resolvedNodeAddressIsSite = ($nodeAddress === null);
         if ($nodeAddress === null) {
-            $site = $this->siteRepository->findOneByNodeName($siteDetectionResult->siteNodeName);
-            $defaultDimensionSpacePoint = $site?->getConfiguration()->defaultDimensionSpacePoint;
-
-            $siteNodeAggregate = $contentGraph->findChildNodeAggregateByName(
-                $rootNodeAggregate->nodeAggregateId,
-                $siteDetectionResult->siteNodeName->toNodeName(),
+            $nodeAddress = $this->resolveSiteNodeAddress(
+                $contentRepository,
+                $contentGraph,
+                $rootNodeAggregate,
+                $siteDetectionResult,
+                $workspace->workspaceName
             );
-
-            if ($siteNodeAggregate === null) {
-                throw new \RuntimeException(sprintf(
-                    'Site node aggregate named "%s" is missing in content repository "%s"',
-                    $siteDetectionResult->siteNodeName->value,
-                    $contentRepository->id->value,
-                ), 1752861981);
-            }
-
-            if ($defaultDimensionSpacePoint && $siteNodeAggregate->coversDimensionSpacePoint($defaultDimensionSpacePoint)) {
-                $nodeAddress = NodeAddress::create(
-                    $siteDetectionResult->contentRepositoryId,
-                    $workspace->workspaceName,
-                    $defaultDimensionSpacePoint,
-                    $siteNodeAggregate->nodeAggregateId,
-                );
-            } else {
-                $rootDimensionSpacePoints = DimensionSpacePointSet::fromArray($contentRepository->getVariationGraph()->getRootGeneralizations());
-                // first, try to use any of the root dimension space points
-                $eligibleDimensionSpacePoints = $rootDimensionSpacePoints->getIntersection(
-                    $siteNodeAggregate->coveredDimensionSpacePoints
-                );
-                // second, try any covered dimension space point
-                if ($eligibleDimensionSpacePoints->isEmpty()) {
-                    $eligibleDimensionSpacePoints = $siteNodeAggregate->coveredDimensionSpacePoints;
-                }
-
-                $eligibleDimensionSpacePointsArray = $eligibleDimensionSpacePoints->points;
-                $arbitraryEligibleDimensionSpacePoint = array_shift($eligibleDimensionSpacePointsArray);
-                if ($arbitraryEligibleDimensionSpacePoint === null) {
-                    throw new \RuntimeException(sprintf(
-                        'Site node aggregate named "%s" is in content repository "%s" does not cover any dimension space points',
-                        $siteDetectionResult->siteNodeName->value,
-                        $contentRepository->id->value,
-                    ), 1752861984);
-                }
-
-                $nodeAddress = NodeAddress::create(
-                    $siteDetectionResult->contentRepositoryId,
-                    $workspace->workspaceName,
-                    $arbitraryEligibleDimensionSpacePoint,
-                    $siteNodeAggregate->nodeAggregateId,
-                );
-            }
         }
 
         $subgraph = $contentRepository->getContentSubgraph(
             $workspace->workspaceName,
             $nodeAddress->dimensionSpacePoint,
         );
+
+        // The given node may be a content element; in that case the document it belongs to is
+        // displayed and the element itself is focused.
+        $focusTarget = null;
+        $resolvedNode = $subgraph->findNodeById($nodeAddress->aggregateId);
+        if ($resolvedNode === null || !$this->isDocumentNode($contentRepository, $resolvedNode)) {
+            $resolvedFocusTarget = $this->resolveFocusTarget($subgraph, $resolvedNode);
+            if ($resolvedFocusTarget instanceof FocusTarget) {
+                $nodeAddress = $resolvedFocusTarget->documentNodeAddress;
+                $resolvedNodeAddressIsSite = false;
+                $focusTarget = $resolvedFocusTarget;
+            } else {
+                $focusTarget = new FocusTargetNotFound();
+                $nodeAddress = $this->resolveSiteNodeAddress(
+                    $contentRepository,
+                    $contentGraph,
+                    $rootNodeAggregate,
+                    $siteDetectionResult,
+                    $workspace->workspaceName
+                );
+                $resolvedNodeAddressIsSite = true;
+            }
+        }
 
         $documentNode = $subgraph->findNodeById($nodeAddress->aggregateId);
         if ($documentNode === null) {
@@ -292,8 +282,105 @@ class BackendController extends ActionController
                     documentNode: $documentNode,
                     site: $siteNode,
                     user: $user,
+                    focusTarget: $focusTarget,
                 ),
         ]);
+    }
+
+    /**
+     * Resolves the address of the site node the given site detection result points to.
+     */
+    protected function resolveSiteNodeAddress(
+        ContentRepository $contentRepository,
+        ContentGraphInterface $contentGraph,
+        NodeAggregate $rootNodeAggregate,
+        SiteDetectionResult $siteDetectionResult,
+        WorkspaceName $workspaceName
+    ): NodeAddress {
+        $site = $this->siteRepository->findOneByNodeName($siteDetectionResult->siteNodeName);
+        $defaultDimensionSpacePoint = $site?->getConfiguration()->defaultDimensionSpacePoint;
+
+        $siteNodeAggregate = $contentGraph->findChildNodeAggregateByName(
+            $rootNodeAggregate->nodeAggregateId,
+            $siteDetectionResult->siteNodeName->toNodeName(),
+        );
+
+        if ($siteNodeAggregate === null) {
+            throw new \RuntimeException(sprintf(
+                'Site node aggregate named "%s" is missing in content repository "%s"',
+                $siteDetectionResult->siteNodeName->value,
+                $contentRepository->id->value,
+            ), 1752861981);
+        }
+
+        if ($defaultDimensionSpacePoint && $siteNodeAggregate->coversDimensionSpacePoint($defaultDimensionSpacePoint)) {
+            return NodeAddress::create(
+                $siteDetectionResult->contentRepositoryId,
+                $workspaceName,
+                $defaultDimensionSpacePoint,
+                $siteNodeAggregate->nodeAggregateId,
+            );
+        }
+
+        $rootDimensionSpacePoints = DimensionSpacePointSet::fromArray($contentRepository->getVariationGraph()->getRootGeneralizations());
+        // first, try to use any of the root dimension space points
+        $eligibleDimensionSpacePoints = $rootDimensionSpacePoints->getIntersection(
+            $siteNodeAggregate->coveredDimensionSpacePoints
+        );
+        // second, try any covered dimension space point
+        if ($eligibleDimensionSpacePoints->isEmpty()) {
+            $eligibleDimensionSpacePoints = $siteNodeAggregate->coveredDimensionSpacePoints;
+        }
+
+        $eligibleDimensionSpacePointsArray = $eligibleDimensionSpacePoints->points;
+        $arbitraryEligibleDimensionSpacePoint = array_shift($eligibleDimensionSpacePointsArray);
+        if ($arbitraryEligibleDimensionSpacePoint === null) {
+            throw new \RuntimeException(sprintf(
+                'Site node aggregate named "%s" is in content repository "%s" does not cover any dimension space points',
+                $siteDetectionResult->siteNodeName->value,
+                $contentRepository->id->value,
+            ), 1752861984);
+        }
+
+        return NodeAddress::create(
+            $siteDetectionResult->contentRepositoryId,
+            $workspaceName,
+            $arbitraryEligibleDimensionSpacePoint,
+            $siteNodeAggregate->nodeAggregateId,
+        );
+    }
+
+    /**
+     * Resolves the document a content element belongs to, so that the element can be focused
+     * within the content module.
+     *
+     * @param Node|null $node The content element or NULL if it could not be loaded at all
+     */
+    protected function resolveFocusTarget(ContentSubgraphInterface $subgraph, ?Node $node): ?FocusTarget
+    {
+        if ($node === null) {
+            return null;
+        }
+
+        $documentNode = $subgraph->findClosestNode(
+            $node->aggregateId,
+            FindClosestNodeFilter::create(nodeTypes: NodeTypeNameFactory::NAME_DOCUMENT)
+        );
+        if ($documentNode === null) {
+            return null;
+        }
+
+        return FocusTarget::forNode($node, NodeAddress::fromNode($documentNode));
+    }
+
+    /**
+     * Whether the given node is a document node and therefore can be displayed on its own.
+     */
+    protected function isDocumentNode(ContentRepository $contentRepository, Node $node): bool
+    {
+        $nodeType = $contentRepository->getNodeTypeManager()->getNodeType($node->nodeTypeName);
+
+        return $nodeType !== null && $nodeType->isOfType(NodeTypeNameFactory::NAME_DOCUMENT);
     }
 
     /**

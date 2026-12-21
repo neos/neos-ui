@@ -33,6 +33,7 @@ manifest('main.sagas', {}, globalRegistry => {
     `));
 
     sagasRegistry.set('neos-ui/Browser/watchContentURIChange', {saga: browser.watchContentURIChange});
+    sagasRegistry.set('neos-ui/Browser/watchHistoryNavigation', {saga: browser.watchHistoryNavigation});
 
     sagasRegistry.set('neos-ui/Changes/watchPersist', {saga: changes.watchPersist});
 

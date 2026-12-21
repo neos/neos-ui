@@ -5,6 +5,7 @@
     left: unset;
     top: unset;
     height: unset;
+    max-width: 100vw;
     z-index: var(--zIndex-PrimaryToolbar);
 }
 .primaryToolbar--isHidden {
@@ -12,7 +13,7 @@
 }
 .primaryToolbar__leftSidedActions {
     display: flex;
-    flex: 0 0 var(--size-SidebarWidth);
+    flex: 0 1 var(--size-SidebarWidth);
 }
 .primaryToolbar__actions {
     display: flex;
@@ -20,4 +21,5 @@
 }
 .primaryToolbar__rightSidedActions {
     display: flex;
+    min-width: 0;
 }

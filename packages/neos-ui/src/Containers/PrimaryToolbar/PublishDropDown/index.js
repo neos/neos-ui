@@ -126,7 +126,8 @@ export default class PublishDropDown extends PureComponent {
                     isHighlighted={canPublishLocally || isSaving || isPublishing}
                     onClick={this.handlePublishClick}
                     >
-                    {mainButton} {isWorkspaceReadOnly ? (<Icon icon="lock"/>) : ''}
+                    <span className={style.publishBtn__label} title={baseWorkspaceTitle}>{mainButton}</span>
+                    {isWorkspaceReadOnly ? (<Icon icon="lock"/>) : ''}
                     {publishableNodesInDocumentCount > 0 && <Badge className={style.badge} label={String(publishableNodesInDocumentCount)}/>}
                 </AbstractButton>
 

@@ -9,7 +9,7 @@ describe('watchContentURIChange()', () => {
 
     it('should not throw an error when running the saga.', () => {
         // ToDo: Currently snapshot testing with takeEvery / takeLatest does not seem to work, investigate.
-        expect(() => testSaga(watchContentURIChange).next().next().isDone()).not.toThrow();
+        expect(() => testSaga(watchContentURIChange).next().next().next().next().isDone()).not.toThrow();
     });
 });
 
@@ -29,9 +29,35 @@ describe('reflectChangeInAddressBar()', () => {
         expect(typeof reflectChangeInAddressBar().next).toBe('function');
     });
 
-    it('should call the history.replaceState method with the actions payload "contextPath" property.', async () => {
-        const result = await expectSaga(reflectChangeInAddressBar, {type: 'DATA', payload: {documentNode: 'fooContextPath'}}).run();
+    it('should write the document node into the address bar.', async () => {
+        await expectSaga(reflectChangeInAddressBar)
+            .withState({
+                cr: {
+                    nodes: {
+                        documentNode: 'fooContextPath',
+                        focused: {contextPaths: [], fusionPath: null},
+                        byContextPath: {}
+                    }
+                }
+            })
+            .run();
 
-        expect(result.toJSON()).toMatchSnapshot();
+        expect(replaceState).toHaveBeenCalledWith({}, '', '?node=fooContextPath');
+    });
+
+    it('should write the focused content element into the address bar.', async () => {
+        await expectSaga(reflectChangeInAddressBar)
+            .withState({
+                cr: {
+                    nodes: {
+                        documentNode: 'fooContextPath',
+                        focused: {contextPaths: ['barContextPath'], fusionPath: null},
+                        byContextPath: {}
+                    }
+                }
+            })
+            .run();
+
+        expect(replaceState).toHaveBeenCalledWith({}, '', '?node=barContextPath');
     });
 });

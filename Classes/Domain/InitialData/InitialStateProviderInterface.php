@@ -26,11 +26,14 @@ use Neos\Neos\Domain\Model\User;
  */
 interface InitialStateProviderInterface
 {
-    /** @return array<mixed> */
+    /**
+     * @return array<mixed>
+     */
     public function getInitialState(
         ActionRequest $actionRequest,
         Node $documentNode,
         Node $site,
         User $user,
+        FocusTarget|FocusTargetNotFound|null $focusTarget = null,
     ): array;
 }

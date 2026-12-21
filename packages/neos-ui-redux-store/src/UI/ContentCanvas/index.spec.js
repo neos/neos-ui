@@ -20,6 +20,7 @@ test(`should export action creators`, () => {
     expect(typeof (actions.setSrc)).toBe('function');
     expect(typeof (actions.setFormattingUnderCursor)).toBe('function');
     expect(typeof (actions.setCurrentlyEditedPropertyName)).toBe('function');
+    expect(typeof (actions.setFocusTarget)).toBe('function');
 });
 
 test(`should export a reducer`, () => {
@@ -75,4 +76,31 @@ test(`The "stopLoading" action should set the proper loading flag.`, () => {
 
     const nextState = reducer(state, actions.stopLoading());
     expect(nextState.isLoading).toBe(false);
+});
+
+test(`The "init" action should take over the focus target from the initial state.`, () => {
+    const focusTarget = {contextPath: 'fooContextPath', identifier: 'fooIdentifier'};
+
+    const nextState = reducer(undefined, {
+        type: system.INIT,
+        payload: {
+            ui: {
+                contentCanvas: {
+                    focusTarget
+                }
+            }
+        }
+    });
+
+    expect(nextState.focusTarget).toEqual(focusTarget);
+});
+
+test(`The "setFocusTarget" action should set and reset the focus target.`, () => {
+    const focusTarget = {contextPath: 'fooContextPath', identifier: 'fooIdentifier'};
+
+    const nextState = reducer(undefined, actions.setFocusTarget(focusTarget));
+    expect(nextState.focusTarget).toEqual(focusTarget);
+
+    const nextState2 = reducer(nextState, actions.setFocusTarget(null));
+    expect(nextState2.focusTarget).toBe(null);
 });

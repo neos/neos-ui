@@ -18,6 +18,8 @@ use Neos\ContentRepository\Core\Projection\ContentGraph\Node;
 use Neos\Flow\Annotations as Flow;
 use Neos\Flow\Mvc\ActionRequest;
 use Neos\Neos\Domain\Model\User;
+use Neos\Neos\Ui\Domain\InitialData\FocusTarget;
+use Neos\Neos\Ui\Domain\InitialData\FocusTargetNotFound;
 use Neos\Neos\Ui\Domain\InitialData\InitialStateProviderInterface;
 use Neos\Neos\Ui\Domain\Service\ConfigurationRenderingService;
 use Neos\Neos\Ui\Service\NodeClipboard;
@@ -38,11 +40,15 @@ final class InitialStateProvider implements InitialStateProviderInterface
     #[Flow\InjectConfiguration('initialState')]
     protected array $initialStateBeforeProcessing;
 
+    /**
+     * @param FocusTarget|FocusTargetNotFound|null $focusTarget The content element that should be focused
+     */
     public function getInitialState(
         ActionRequest $actionRequest,
         Node $documentNode,
         Node $site,
         User $user,
+        FocusTarget|FocusTargetNotFound|null $focusTarget = null,
     ): array {
         return $this->configurationRenderingService->computeConfiguration(
             $this->initialStateBeforeProcessing,
@@ -53,6 +59,7 @@ final class InitialStateProvider implements InitialStateProviderInterface
                 'user' => $user,
                 'clipboardNodes' => $this->clipboard->getSerializedNodeAddresses(),
                 'clipboardMode' => $this->clipboard->getMode(),
+                'focusTarget' => $focusTarget?->jsonSerialize(),
             ]
         );
     }

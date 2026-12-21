@@ -656,6 +656,9 @@
       <trans-unit id="contentTree" xml:space="preserve">
 				<source>Content Tree</source>
 			</trans-unit>
+            <trans-unit id="contentElementNotFound" xml:space="preserve">
+                <source>The requested content element could not be found.</source>
+            </trans-unit>
       </body>
     </file>
 </xliff>

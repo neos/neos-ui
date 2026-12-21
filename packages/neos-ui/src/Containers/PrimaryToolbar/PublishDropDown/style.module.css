@@ -2,16 +2,26 @@
     display: inline-block;
     position: relative;
     vertical-align: top;
+    min-width: 0;
     padding-right: 47px;
     height: var(--spacing-GoldenUnit);
 }
 
 .publishBtn {
-    min-width: 212px;
+    display: inline-flex;
+    align-items: center;
+    justify-content: center;
+    min-width: min(212px, 100%);
+    max-width: 100%;
 
     @media(max-width: 768px) {
         min-width: auto;
     }
+}
+.publishBtn__label {
+    overflow: hidden;
+    white-space: nowrap;
+    text-overflow: ellipsis;
 }
 .dropDown {
     position: static;

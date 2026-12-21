@@ -14,10 +14,13 @@ namespace Neos\Neos\Ui\Fusion\Helper;
 use Neos\ContentRepository\Core\Dimension\ContentDimensionId;
 use Neos\ContentRepository\Core\DimensionSpace\AbstractDimensionSpacePoint;
 use Neos\ContentRepository\Core\DimensionSpace\DimensionSpacePoint;
+use Neos\ContentRepository\Core\Projection\ContentGraph\Node;
 use Neos\ContentRepositoryRegistry\ContentRepositoryRegistry;
 use Neos\ContentRepository\Core\SharedModel\ContentRepository\ContentRepositoryId;
 use Neos\Eel\ProtectedContextAwareInterface;
 use Neos\Flow\Annotations as Flow;
+use Neos\Neos\Domain\Repository\SiteRepository;
+use Neos\Neos\Ui\Infrastructure\Neos\SiteDimensionValues;
 
 /**
  * @internal implementation detail of the Neos Ui to build its initialState.
@@ -30,6 +33,9 @@ class ContentDimensionsHelper implements ProtectedContextAwareInterface
      * @var ContentRepositoryRegistry
      */
     protected $contentRepositoryRegistry;
+
+    #[Flow\Inject]
+    protected SiteRepository $siteRepository;
 
     /**
      * @return array<string,array<string,mixed>> Dimensions indexed by name with presets indexed by name
@@ -65,28 +71,51 @@ class ContentDimensionsHelper implements ProtectedContextAwareInterface
     }
 
     /**
+     * The presets the dimension switcher offers: for each dimension, the values that, combined
+     * with the other dimension values of the given point, form a dimension space point the
+     * content repository allows, and that the site's frontend routing can resolve. All sites of
+     * a content repository share its dimensions, but each site only routes some of their values.
+     *
      * @param DimensionSpacePoint $dimensions Dimension values indexed by dimension name
+     * @param Node|null $site The site node; without it, values are not restricted by site
      * @return array<string,array<int,string>>|object Allowed preset names for the given dimension combination indexed by dimension name
      */
-    public function allowedPresetsByName(DimensionSpacePoint $dimensions, ContentRepositoryId $contentRepositoryId): array|object
+    public function allowedPresetsByName(DimensionSpacePoint $dimensions, ContentRepositoryId $contentRepositoryId, ?Node $site = null): array|object
     {
-        $contentDimensionSource = $this->contentRepositoryRegistry->get($contentRepositoryId)
-            ->getContentDimensionSource();
+        $contentRepository = $this->contentRepositoryRegistry->get($contentRepositoryId);
+        $contentDimensionSource = $contentRepository->getContentDimensionSource();
+        $allowedSubSpace = $contentRepository->getVariationGraph()->getDimensionSpacePoints();
+        $siteDimensionValues = $site !== null ? $this->siteDimensionValues($site) : SiteDimensionValues::unrestricted();
 
-        // TODO: re-implement this here; currently EVERYTHING is allowed!!
         $allowedPresets = [];
         foreach ($dimensions->coordinates as $dimensionName => $dimensionValue) {
             $dimension = $contentDimensionSource->getDimension(new ContentDimensionId($dimensionName));
-            if (!is_null($dimension)) {
-                $value = $dimension->getValue($dimensionValue);
-                if ($value !== null) {
-                    $allowedPresets[$dimensionName] = array_keys($dimension->values->values);
+            if (is_null($dimension) || $dimension->getValue($dimensionValue) === null) {
+                continue;
+            }
+            $allowedPresets[$dimensionName] = [];
+            foreach ($dimension->values as $value) {
+                if (
+                    $siteDimensionValues->contains($dimension->id, $value->value)
+                    && $allowedSubSpace->contains($dimensions->vary($dimension->id, $value->value))
+                ) {
+                    $allowedPresets[$dimensionName][] = $value->value;
                 }
             }
         }
 
         /** empty arrays must be rendered as `{}` in json for our client code to work */
         return $allowedPresets === [] ? new \stdClass() : $allowedPresets;
+    }
+
+    private function siteDimensionValues(Node $site): SiteDimensionValues
+    {
+        $siteEntity = $site->name !== null ? $this->siteRepository->findOneByNodeName($site->name->value) : null;
+        if ($siteEntity === null) {
+            return SiteDimensionValues::unrestricted();
+        }
+
+        return SiteDimensionValues::fromSiteConfiguration($siteEntity->getConfiguration());
     }
 
     /** @return array<string,array<int,string>> */
